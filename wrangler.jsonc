@@ -13,8 +13,9 @@
   "d1_databases": [
     {
       "binding": "DB",
+      "database_id": "e4ba61ff-8c24-4611-a682-7541e20c6240",
       "database_name": "flarehook",
-      "migrations_dir": "migrations","database_id": "e4ba61ff-8c24-4611-a682-7541e20c6240"
+      "migrations_dir": "migrations"
     }
   ],
   "send_email": [{ "name": "EMAIL" }],

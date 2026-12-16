@@ -6,6 +6,50 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-16
+
+### Added
+
+- An "Update Flarehook" GitHub Actions workflow for copies made with the
+  Deploy to Cloudflare button. Run from the Actions tab, or daily when the
+  `FLAREHOOK_AUTO_UPDATE` repository variable is `true`, it replaces the
+  copy's files with the latest release in one commit, keeps the Worker name,
+  database settings and workflows, and pushes so Workers Builds redeploys.
+- Signal destination, through a self-hosted signal-cli-rest-api server. It
+  sends to phone numbers and groups, with optional basic auth or a Cloudflare
+  Access service token for servers behind Access.
+
+### Fixed
+
+- A destination that answers with a redirect, such as a login page in front
+  of a self-hosted service, is now reported as a failed delivery instead of
+  being followed and logged as sent.
+
+### Changed
+
+- Destination types are no longer limited by a database constraint, so new
+  destinations need no schema change. Migration `0002` rebuilds the
+  `destinations` table and keeps every row.
+
+## [1.1.1] - 2026-12-16
+
+### Added
+
+- The Sources and Alert log pages warn when Cloudflare Access blocks
+  webhooks. Services then report success while nothing reaches Flarehook,
+  because Access redirects them to its sign-in page. The dashboard checks this
+  with a request to the new `GET /ingest/check` endpoint, which returns `204`.
+
+## [1.1.0] - 2026-12-16
+
+### Added
+
+- `pnpm run setup:access` sets up Cloudflare Access through the Cloudflare
+  API: an application for the dashboard that lets in the given email
+  addresses, an application that lets webhooks through to `/ingest/`, and the
+  `AUTH_MODE`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` settings on the Worker.
+  Running it again updates the same applications and policies.
+
 ## [1.0.0] - 2026-12-16
 
 ### Added
@@ -93,7 +137,10 @@ All notable changes to this project are documented here. The format follows
   Routing, with credentials encrypted at rest.
 - D1 schema, CI workflow and release deploy workflow.
 
-[Unreleased]: https://github.com/nypoet/flarehook/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/nypoet/flarehook/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/nypoet/flarehook/compare/v1.1.1...v1.2.0
+[1.1.1]: https://github.com/nypoet/flarehook/compare/v1.1.0...v1.1.1
+[1.1.0]: https://github.com/nypoet/flarehook/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/nypoet/flarehook/compare/v0.3.1...v1.0.0
 [0.3.1]: https://github.com/nypoet/flarehook/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/nypoet/flarehook/compare/v0.2.1...v0.3.0
