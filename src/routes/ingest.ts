@@ -1,0 +1,87 @@
+import { Hono } from "hono";
+import { createMiddleware } from "hono/factory";
+import { getAdapter } from "../adapters";
+import { processAlert } from "../engine/pipeline";
+import { type IngestVariables, ingestAuth } from "../middleware/ingestAuth";
+import { AdapterError, type Env } from "../types";
+
+export const MAX_BODY_BYTES = 256 * 1024;
+
+export const ingest = new Hono<{ Bindings: Env; Variables: IngestVariables }>();
+
+/**
+ * Limits requests per source and client address, before the token check, so
+ * a flood of bad requests is turned away cheaply. Keying on the address as
+ * well keeps someone else's flood from blocking a real sender. Skipped when
+ * the INGEST_LIMITER binding is not configured.
+ */
+const rateLimit = createMiddleware<{ Bindings: Env }>(async (c, next) => {
+  const limiter = c.env.INGEST_LIMITER;
+  if (limiter) {
+    const ip = c.req.header("cf-connecting-ip") ?? "unknown";
+    const { success } = await limiter.limit({ key: `${c.req.param("sourceSlug")}:${ip}` });
+    if (!success) {
+      return c.json({ error: "rate limit exceeded" }, 429, { "retry-after": "60" });
+    }
+  }
+  await next();
+});
+
+ingest.post("/:sourceSlug", rateLimit, ingestAuth, async (c) => {
+  const source = c.get("source");
+  const adapter = getAdapter(source.adapter_type);
+  if (!adapter) return c.json({ error: "source has an unknown adapter type" }, 500);
+
+  const declared = Number(c.req.header("content-length") ?? "0");
+  if (declared > MAX_BODY_BYTES) return c.json({ error: "payload too large" }, 413);
+
+  const text = await c.req.text();
+  if (text.length > MAX_BODY_BYTES) return c.json({ error: "payload too large" }, 413);
+
+  const payload = await parseBody(text, c.req.header("content-type") ?? "");
+  if (payload === undefined) return c.json({ error: "body must be JSON" }, 400);
+
+  let alert: ReturnType<typeof adapter.parse>;
+  try {
+    alert = adapter.parse(payload, { source, headers: c.req.raw.headers, now: new Date() });
+  } catch (err) {
+    if (err instanceof AdapterError) return c.json({ error: err.message }, 400);
+    throw err;
+  }
+
+  const result = await processAlert(c.env, source, alert);
+  if (result.background) c.executionCtx.waitUntil(result.background);
+  return c.json(
+    { status: "accepted", action: result.action, fingerprint: result.fingerprint },
+    202,
+  );
+});
+
+/** Parses JSON bodies, and form bodies whose `payload` or `data` field holds JSON. */
+export async function parseBody(text: string, contentType: string): Promise<unknown> {
+  if (contentType.includes("multipart/form-data")) {
+    try {
+      const form = await new Response(text, {
+        headers: { "content-type": contentType },
+      }).formData();
+      const field = form.get("payload") ?? form.get("data");
+      return typeof field === "string" ? tryJson(field) : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  if (contentType.includes("application/x-www-form-urlencoded")) {
+    const form = new URLSearchParams(text);
+    const field = form.get("payload") ?? form.get("data");
+    return field ? tryJson(field) : undefined;
+  }
+  return tryJson(text);
+}
+
+function tryJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}

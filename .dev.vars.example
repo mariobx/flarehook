@@ -1,0 +1,14 @@
+# Secrets for a new deployment. The Deploy to Cloudflare button asks for each
+# uncommented line below. For local development, copy this file to .dev.vars
+# (never commit .dev.vars).
+#
+# Generate the key with: openssl rand -base64 32
+CHANNEL_SECRET_KEY=
+
+# Local development only: skips the admin sign-in for requests to localhost.
+# Ignored on any other host. Uncomment in .dev.vars.
+# DEV_BYPASS_AUTH=true
+
+# Only needed with AUTH_MODE=oidc.
+# OIDC_CLIENT_SECRET=
+# SESSION_SECRET=

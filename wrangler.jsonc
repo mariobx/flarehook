@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "flarehook",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/ingest/*", "/auth/*"]
+  },
+  // database_id is intentionally omitted. Wrangler provisions the database on
+  // first deploy; see the wiki for pinning an existing database.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "flarehook",
+      "migrations_dir": "migrations","database_id": "e4ba61ff-8c24-4611-a682-7541e20c6240"
+    }
+  ],
+  "send_email": [{ "name": "EMAIL" }],
+  // Ingest requests allowed per source and client address in each Cloudflare
+  // location. Remove this block to turn rate limiting off. namespace_id must
+  // be unique among rate limiters in your account.
+  "ratelimits": [
+    {
+      "name": "INGEST_LIMITER",
+      "namespace_id": "4170",
+      "simple": { "limit": 120, "period": 60 }
+    }
+  ],
+  // Every 5 minutes: held flap alerts, quiet-hours digests and delivery
+  // retries. Daily at 04:00 UTC: cleanup of old logs and state.
+  "triggers": { "crons": ["*/5 * * * *", "0 4 * * *"] },
+  // Instance settings (AUTH_MODE, ACCESS_TEAM_DOMAIN, ACCESS_AUD, OIDC_*, ALLOWED_*,
+  // EMAIL_FROM) are set per deployment in the Cloudflare dashboard or with
+  // `wrangler secret put`, not here, so deploys never overwrite them.
+  // keep_vars stops Wrangler from removing variables set in the dashboard.
+  "keep_vars": true
+}
